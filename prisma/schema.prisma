@@ -1,0 +1,161 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Customer {
+  id          String   @id @default(cuid())
+  name        String
+  phone       String
+  email       String?
+  address     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  repairs     Repair[]
+  
+  @@map("customers")
+}
+
+model Device {
+  id          String   @id @default(cuid())
+  brand       String
+  model       String
+  serialNumber String?
+  deviceType  String   // เครื่องซักผ้า, ตู้เย็น, แอร์, ฯลฯ
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  repairs     Repair[]
+  
+  @@map("devices")
+}
+
+model Repair {
+  id              String      @id @default(cuid())
+  customerId      String
+  deviceId        String
+  problemDescription String
+  diagnosis       String?
+  solution        String?
+  status          RepairStatus @default(PENDING)
+  estimatedCost   Float?
+  actualCost      Float?
+  laborCost       Float?
+  partsCost       Float?
+  warranty        Int?        // วันรับประกัน
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  completedAt     DateTime?
+  
+  customer        Customer    @relation(fields: [customerId], references: [id])
+  device          Device      @relation(fields: [deviceId], references: [id])
+  parts           RepairPart[]
+  payments        Payment[]
+  warranties      Warranty[]
+  certificates    Certificate[]
+  
+  @@map("repairs")
+}
+
+model Part {
+  id          String   @id @default(cuid())
+  name        String
+  partNumber  String?
+  description String?
+  unitPrice   Float
+  stockQuantity Int    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  repairParts RepairPart[]
+  
+  @@map("parts")
+}
+
+model RepairPart {
+  id        String @id @default(cuid())
+  repairId  String
+  partId    String
+  quantity  Int
+  unitPrice Float
+  
+  repair    Repair @relation(fields: [repairId], references: [id])
+  part      Part   @relation(fields: [partId], references: [id])
+  
+  @@map("repair_parts")
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  repairId        String
+  amount          Float
+  paymentMethod   PaymentMethod
+  paymentDate     DateTime      @default(now())
+  receiptNumber   String        @unique
+  notes           String?
+  
+  repair          Repair        @relation(fields: [repairId], references: [id])
+  
+  @@map("payments")
+}
+
+model Warranty {
+  id              String    @id @default(cuid())
+  repairId        String
+  warrantyNumber  String    @unique
+  startDate       DateTime  @default(now())
+  endDate         DateTime
+  description     String
+  terms           String?
+  isActive        Boolean   @default(true)
+  
+  repair          Repair    @relation(fields: [repairId], references: [id])
+  
+  @@map("warranties")
+}
+
+model Certificate {
+  id              String         @id @default(cuid())
+  repairId        String
+  certificateType CertificateType
+  certificateNumber String       @unique
+  issueDate       DateTime       @default(now())
+  description     String
+  notes           String?
+  
+  repair          Repair         @relation(fields: [repairId], references: [id])
+  
+  @@map("certificates")
+}
+
+enum RepairStatus {
+  PENDING      // รอดำเนินการ
+  IN_PROGRESS  // กำลังซ่อม
+  WAITING_PARTS // รออะไหล่
+  WAITING_APPROVAL // รออนุมัติ
+  COMPLETED    // เสร็จสิ้น
+  DELIVERED    // ส่งมอบแล้ว
+  CANCELLED    // ยกเลิก
+}
+
+enum PaymentMethod {
+  CASH         // เงินสด
+  TRANSFER     // โอนเงิน
+  CREDIT_CARD  // บัตรเครดิต
+  QR_CODE      // QR Code
+}
+
+enum CertificateType {
+  REPAIR_COMPLETION    // ใบรับรองการซ่อม
+  SAFETY_CHECK         // ใบรับรองความปลอดภัย
+  QUALITY_ASSURANCE    // ใบรับรองคุณภาพ
+  CALIBRATION          // ใบรับรองการสอบเทียบ
+}
